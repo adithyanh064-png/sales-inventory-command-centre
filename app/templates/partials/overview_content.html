@@ -1,0 +1,238 @@
+{% from "macros/ui.html" import metric_item, empty_state, error_state, status_label %}
+
+{% if db_error %}
+  {{ error_state("Database unavailable", db_error, "/") }}
+{% elif not filter_options or not filter_options.has_data %}
+  {{ empty_state(
+    "No sales or inventory data loaded",
+    "Upload the sample CSV files or run the command-line pipeline to populate PostgreSQL.",
+    "Upload CSV data",
+    "/upload"
+  ) }}
+{% elif not data.has_sales_match %}
+  {{ empty_state(
+    "No sales match the current filters",
+    "Try widening the date range or clearing the region, store, or category filter.",
+    "Reset filters",
+    "/"
+  ) }}
+{% else %}
+  {% if data.mom_growth_pct is none %}
+    {% set mom_text = "No prior complete month to compare" %}
+  {% elif data.mom_growth_pct >= 0 %}
+    {% set mom_text = "Up " ~ ("%.1f"|format(data.mom_growth_pct)) ~ "% in " ~ data.latest_month_label ~ " vs " ~ data.prev_month_label %}
+  {% else %}
+    {% set mom_text = "Down " ~ ("%.1f"|format(data.mom_growth_pct|abs)) ~ "% in " ~ data.latest_month_label ~ " vs " ~ data.prev_month_label %}
+  {% endif %}
+
+  <section class="metric-strip" aria-label="Headline metrics">
+    {{ metric_item("Total sales", data.total_sales | inr_compact, mom_text) }}
+    {{ metric_item(
+      "Gross margin",
+      data.gross_margin_amount | inr_compact,
+      ("%.1f"|format(data.gross_margin_pct)) ~ "% of total sales"
+    ) }}
+    {{ metric_item(
+      "Stock on hand",
+      (data.stock_on_hand_units | in_num) ~ " units",
+      "Valued at " ~ (data.stock_on_hand_value | inr_compact) ~ " on " ~ (data.latest_snapshot_date | date_fmt)
+    ) }}
+    {{ metric_item(
+      "Low-stock items",
+      data.low_stock_count | in_num,
+      "Store-product pairs below reorder point"
+    ) }}
+  </section>
+
+  <div class="section-stack">
+    {% set trend_labels = [] %}
+    {% set trend_rev = [] %}
+    {% set trend_tgt = [] %}
+    {% set has_targets = false %}
+    {% for m in data.monthly_trend %}
+      {% set _ = trend_labels.append(m.label) %}
+      {% set _ = trend_rev.append(m.revenue) %}
+      {% if m.target is not none and m.target > 0 %}
+        {% set _ = trend_tgt.append(m.target) %}
+        {% set has_targets = true %}
+      {% endif %}
+    {% endfor %}
+
+    {% set trend_datasets = [{"label": "Actual sales", "data": trend_rev, "type": "line", "role": "actual"}] %}
+    {% if has_targets and (trend_tgt | length) == (trend_labels | length) %}
+      {% set _ = trend_datasets.append({"label": "Target sales", "data": trend_tgt, "type": "line", "role": "target"}) %}
+    {% endif %}
+
+    <section class="chart-section" aria-labelledby="heading-monthly-trend">
+      <div class="section-header">
+        <h2 id="heading-monthly-trend" class="section-heading">Monthly sales trend</h2>
+        <span class="label-text">Revenue in INR</span>
+      </div>
+
+      {% if data.monthly_trend %}
+        <div class="chart-canvas-wrap">
+          <canvas
+            id="overview-monthly-chart"
+            aria-label="Monthly sales revenue trend"
+            data-chart='{{ {"type": "line", "unit": "INR", "labels": trend_labels, "datasets": trend_datasets} | tojson }}'
+          ></canvas>
+        </div>
+        <p class="chart-summary">
+          Showing {{ data.monthly_trend | length }} month(s) of sales totaling {{ data.total_sales | inr }}.
+        </p>
+        <details class="data-disclosure">
+          <summary>Show data</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th class="num-col">Units sold</th>
+                  <th class="num-col">Actual sales (INR)</th>
+                  {% if has_targets %}
+                    <th class="num-col">Target (INR)</th>
+                  {% endif %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in data.monthly_trend %}
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="num-col">{{ row.units | in_num }}</td>
+                    <td class="num-col">{{ row.revenue | inr }}</td>
+                    {% if has_targets %}
+                      <td class="num-col">{{ row.target | inr if row.target else "—" }}</td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
+    </section>
+
+    <div class="split-wide">
+      <section aria-labelledby="heading-top-products">
+        <div class="section-header">
+          <h2 id="heading-top-products" class="section-heading">Top 5 products by revenue</h2>
+          <a href="/inventory{% if filters.to_query_string() %}?{{ filters.to_query_string() }}{% endif %}" class="label-text text-accent">
+            Inspect stock health
+          </a>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th class="num-col">Units</th>
+                <th class="num-col">Revenue</th>
+                <th class="num-col">Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in data.top_products %}
+                <tr>
+                  <td>
+                    <div class="cell-title">{{ p.product_name }}</div>
+                    <div class="cell-sub"><span class="mono-id">{{ p.product_id }}</span> · {{ p.category }}</div>
+                  </td>
+                  <td class="num-col">{{ p.units | in_num }}</td>
+                  <td class="num-col">{{ p.revenue | inr }}</td>
+                  <td class="num-col">{{ "%.1f"|format(p.margin_pct) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="chart-section" aria-labelledby="heading-region-sales">
+        <div class="section-header">
+          <h2 id="heading-region-sales" class="section-heading">Sales by region</h2>
+          <a href="/regions{% if filters.to_query_string() %}?{{ filters.to_query_string() }}{% endif %}" class="label-text text-accent">
+            Compare targets
+          </a>
+        </div>
+
+        {% set reg_labels = [] %}
+        {% set reg_rev = [] %}
+        {% for r in data.sales_by_region %}
+          {% set _ = reg_labels.append(r.region) %}
+          {% set _ = reg_rev.append(r.revenue) %}
+        {% endfor %}
+
+        <div class="chart-canvas-wrap">
+          <canvas
+            id="overview-region-chart"
+            aria-label="Sales by region bar chart"
+            data-chart='{{ {"type": "bar", "unit": "INR", "labels": reg_labels, "datasets": [{"label": "Revenue", "data": reg_rev, "type": "bar"}]} | tojson }}'
+          ></canvas>
+        </div>
+        <p class="chart-summary">
+          {% if data.sales_by_region %}
+            {{ data.sales_by_region[0].region }} leads with {{ data.sales_by_region[0].revenue | inr_compact }} ({{ "%.1f"|format(data.sales_by_region[0].share_pct) }}% share).
+          {% endif %}
+        </p>
+        <details class="data-disclosure">
+          <summary>Show data</summary>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th class="num-col">Units</th>
+                  <th class="num-col">Revenue</th>
+                  <th class="num-col">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in data.sales_by_region %}
+                  <tr>
+                    <td>{{ r.region }}</td>
+                    <td class="num-col">{{ r.units | in_num }}</td>
+                    <td class="num-col">{{ r.revenue | inr }}</td>
+                    <td class="num-col">{{ "%.1f"|format(r.share_pct) }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <section id="metric-definitions" class="surface-panel" aria-labelledby="heading-definitions">
+      <div class="section-header">
+        <h2 id="heading-definitions" class="section-heading">Metric definitions</h2>
+        <span class="label-text">Consistent across web views and Power BI</span>
+      </div>
+      <dl class="definitions-list">
+        <div>
+          <dt>Today</dt>
+          <dd>Latest sale_date in the database (for dashboard metrics only).</dd>
+        </div>
+        <div>
+          <dt>Total sales &amp; gross margin</dt>
+          <dd>Sum of revenue; gross margin is revenue minus (quantity x unit_cost).</dd>
+        </div>
+        <div>
+          <dt>Month-on-month growth</dt>
+          <dd>Latest complete calendar month compared with the month immediately before it.</dd>
+        </div>
+        <div>
+          <dt>Stock on hand &amp; low stock</dt>
+          <dd>Latest snapshot per store and product (never summed across dates). Low stock is stock_on_hand below reorder_point.</dd>
+        </div>
+        <div>
+          <dt>Average daily units &amp; stock cover</dt>
+          <dd>Units sold in the 28 days ending today divided by 28. Stock cover is stock_on_hand divided by average daily units.</dd>
+        </div>
+        <div>
+          <dt>Stockout risk &amp; overstock</dt>
+          <dd>Stockout risk when (stock_on_hand + stock_in_transit) / avg daily units is under 7 days. Overstock when cover exceeds 60 days or stock is on hand with no recent sales.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+{% endif %}

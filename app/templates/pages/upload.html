@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import button %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Upload CSV data</h1>
+      <p class="page-subtitle">
+        Check any CSV against validation rules without changing the database, or load trusted rows with the upload key.
+      </p>
+    </div>
+    {{ button("Download sample with errors (20 rows)", variant="secondary", href="/upload/sample-errors.csv") }}
+  </div>
+
+  <div class="upload-layout">
+    <section class="surface-panel" aria-labelledby="heading-upload-form">
+      <h2 id="heading-upload-form" class="section-heading" style="margin-bottom: var(--space-4);">Select file</h2>
+
+      <form
+        class="form-stack"
+        method="post"
+        action="/upload"
+        enctype="multipart/form-data"
+        hx-post="/upload"
+        hx-target="#upload-result"
+        hx-encoding="multipart/form-data"
+        hx-indicator="#upload-progress"
+      >
+        <div class="field">
+          <label for="upload-file-type">File type</label>
+          <select id="upload-file-type" class="select" name="file_type" required>
+            {% for ft in file_types %}
+              <option value="{{ ft }}" {% if selected_type == ft %}selected{% endif %}>{{ ft | capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="upload-csv-file">CSV file (maximum {{ max_mb }} MB)</label>
+          <input id="upload-csv-file" class="input" type="file" name="csv_file" accept=".csv,text/csv" required style="padding-top: 9px;">
+        </div>
+
+        <div class="field">
+          <label for="upload-key">Upload key (required only to load into database)</label>
+          <input
+            id="upload-key"
+            class="input"
+            type="password"
+            name="upload_key"
+            autocomplete="off"
+            placeholder="{% if upload_key_configured %}Enter upload key{% else %}Loading disabled (UPLOAD_KEY not set){% endif %}"
+          >
+        </div>
+
+        <div class="filter-actions">
+          {{ button("Check file", variant="secondary", type="submit", name="action", value="check") }}
+          {{ button("Load into database", variant="primary", type="submit", name="action", value="load") }}
+        </div>
+
+        <div id="upload-progress" class="htmx-loading-bar" aria-live="polite">
+          <span class="label-text">Checking CSV rows against rules...</span>
+          <div class="skeleton-line" style="width: 100%; margin-top: var(--space-2);"></div>
+        </div>
+      </form>
+    </section>
+
+    <div id="upload-result">
+      {% include "partials/upload_result.html" %}
+    </div>
+  </div>
+{% endblock %}

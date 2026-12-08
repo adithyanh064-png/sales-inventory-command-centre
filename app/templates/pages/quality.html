@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import skeleton %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Data quality</h1>
+      <p class="page-subtitle">Pipeline run history and quarantined rows rejected by validation rules</p>
+    </div>
+  </div>
+
+  {{ skeleton() }}
+
+  <div id="page-content">
+    {% include "partials/quality_content.html" %}
+  </div>
+{% endblock %}

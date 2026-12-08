@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import filter_bar, skeleton %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Inventory health</h1>
+      <p class="page-subtitle">
+        {% if data and data.latest_snapshot_date %}
+          Latest snapshot: {{ data.latest_snapshot_date | date_fmt }} · Velocity window: 28 days ending {{ (data.today or data.latest_snapshot_date) | date_fmt }}
+        {% else %}
+          Latest store-product stock levels, cover days, and reorder alerts
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if not db_error %}
+    {{ filter_bar("/inventory", filters, filter_options, "#page-content", false) }}
+  {% endif %}
+
+  {{ skeleton() }}
+
+  <div id="page-content">
+    {% include "partials/inventory_content.html" %}
+  </div>
+{% endblock %}

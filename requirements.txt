@@ -1,0 +1,15 @@
+# Core web framework and templates
+fastapi==0.115.12
+jinja2==3.1.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# Database and data pipeline
+sqlalchemy==2.0.40
+psycopg[binary]==3.2.6
+pandas==2.2.3
+python-dotenv==1.1.0
+
+# Testing
+pytest==8.3.5
+httpx==0.28.1

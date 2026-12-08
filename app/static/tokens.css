@@ -1,0 +1,50 @@
+/* Design tokens — Light and Dark mode via system prefers-color-scheme */
+
+:root {
+  /* Colours (Light) */
+  --bg: #FAFAF9;
+  --surface: #F0F0ED;
+  --text: #1B1D1F;
+  --text-muted: #53575C;
+  --divider: #E2E2DE;
+  --control-border: #767A80;
+  --accent: #0B6B66;
+  --on-accent: #FFFFFF;
+  --danger: #B3261E;
+  --warning: #855000;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing scale: 4, 8, 12, 16, 24, 32, 48 px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape & Motion */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --transition-fast: 150ms ease;
+  --rail-width: 240px;
+  --max-content: 1280px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141618;
+    --surface: #1E2124;
+    --text: #ECEDEE;
+    --text-muted: #A7ADB3;
+    --divider: #2D3135;
+    --control-border: #747B83;
+    --accent: #4DB8AE;
+    --on-accent: #0C1F1D;
+    --danger: #F2877F;
+    --warning: #E5AE55;
+  }
+}

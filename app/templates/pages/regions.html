@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import filter_bar, skeleton %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Regional performance</h1>
+      <p class="page-subtitle">Actual sales against monthly regional targets, store rankings, and category mix</p>
+    </div>
+  </div>
+
+  {% if not db_error %}
+    {{ filter_bar("/regions", filters, filter_options, "#page-content", true) }}
+  {% endif %}
+
+  {{ skeleton() }}
+
+  <div id="page-content">
+    {% include "partials/regions_content.html" %}
+  </div>
+{% endblock %}

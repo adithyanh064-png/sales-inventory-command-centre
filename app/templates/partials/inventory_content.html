@@ -1,0 +1,277 @@
+{% from "macros/ui.html" import button, metric_item, status_label, empty_state, error_state %}
+
+{% if db_error %}
+  {{ error_state("Database unavailable", db_error, "/inventory") }}
+{% elif not filter_options or not filter_options.has_data %}
+  {{ empty_state(
+    "No inventory snapshots loaded",
+    "Upload inventory_snapshots.csv or run the command-line pipeline to view stock health.",
+    "Upload CSV data",
+    "/upload"
+  ) }}
+{% else %}
+  <section class="metric-strip" aria-label="Inventory summary">
+    {{ metric_item("Out of stock", data.out_of_stock_count | in_num, "Zero units on hand at latest snapshot") }}
+    {{ metric_item("Stockout risk", data.stockout_risk_count | in_num, "Under 7 days cover including in-transit") }}
+    {{ metric_item("Below reorder point", data.low_stock_count | in_num, "Stock on hand below product reorder point") }}
+    {{ metric_item("Overstocked", data.overstock_count | in_num, "Above 60 days cover or no recent sales") }}
+  </section>
+
+  {% macro sort_href(col) -%}
+    {% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
+    /inventory?{{ filters.to_query_string({"q": q, "scope": scope, "sort_by": col, "sort_dir": next_dir, "page": 1}) }}
+  {%- endmacro %}
+
+  {% macro sort_indicator(col) -%}
+    {% if sort_by == col %}{{ " ↑" if sort_dir == "asc" else " ↓" }}{% endif %}
+  {%- endmacro %}
+
+  <div class="section-stack">
+    <section aria-labelledby="heading-inv-table">
+      <div class="section-header">
+        <h2 id="heading-inv-table" class="section-heading">Stock attention &amp; replenishment list</h2>
+        <span class="label-text">{{ data.total_matching_rows | in_num }} matching store-product rows</span>
+      </div>
+
+      <div class="table-toolbar">
+        <div class="tab-strip" role="navigation" aria-label="Inventory scope">
+          <a
+            class="tab-link"
+            href="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'attention', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-get="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'attention', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-target="#page-content"
+            hx-push-url="true"
+            {% if scope == 'attention' %}aria-current="true"{% endif %}
+          >
+            Low &amp; risk
+          </a>
+          <a
+            class="tab-link"
+            href="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'overstock', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-get="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'overstock', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-target="#page-content"
+            hx-push-url="true"
+            {% if scope == 'overstock' %}aria-current="true"{% endif %}
+          >
+            Overstock
+          </a>
+          <a
+            class="tab-link"
+            href="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'all', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-get="/inventory?{{ filters.to_query_string({'q': q, 'scope': 'all', 'sort_by': sort_by, 'sort_dir': sort_dir, 'page': 1}) }}"
+            hx-target="#page-content"
+            hx-push-url="true"
+            {% if scope == 'all' %}aria-current="true"{% endif %}
+          >
+            All items
+          </a>
+        </div>
+
+        <div class="toolbar-group">
+          <form
+            class="toolbar-group"
+            method="get"
+            action="/inventory"
+            hx-get="/inventory"
+            hx-target="#page-content"
+            hx-push-url="true"
+          >
+            {% if filters.region %}<input type="hidden" name="region" value="{{ filters.region }}">{% endif %}
+            {% if filters.store_id %}<input type="hidden" name="store_id" value="{{ filters.store_id }}">{% endif %}
+            {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
+            <input type="hidden" name="scope" value="{{ scope }}">
+            <input type="hidden" name="sort_by" value="{{ sort_by }}">
+            <input type="hidden" name="sort_dir" value="{{ sort_dir }}">
+
+            <div class="field">
+              <label for="inv-search">Search store or product</label>
+              <input
+                id="inv-search"
+                class="input"
+                type="search"
+                name="q"
+                value="{{ q }}"
+                placeholder="Name, city, or ID"
+              >
+            </div>
+            {{ button("Search", variant="secondary", type="submit") }}
+          </form>
+
+          {{ button(
+            "Export CSV",
+            variant="primary",
+            href="/inventory/export?" ~ filters.to_query_string({"q": q, "scope": scope, "sort_by": sort_by, "sort_dir": sort_dir})
+          ) }}
+        </div>
+      </div>
+
+      {% if not data.table_rows %}
+        {{ empty_state(
+          "No inventory items match this view",
+          "Clear your search term, switch scope tabs, or reset the region/store/category filters.",
+          "Reset filters",
+          "/inventory"
+        ) }}
+      {% else %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>
+                  <a class="sort-link" href="{{ sort_href('status') }}" hx-get="{{ sort_href('status') }}" hx-target="#page-content" hx-push-url="true">
+                    Status{{ sort_indicator('status') }}
+                  </a>
+                </th>
+                <th>
+                  <a class="sort-link" href="{{ sort_href('store_name') }}" hx-get="{{ sort_href('store_name') }}" hx-target="#page-content" hx-push-url="true">
+                    Store{{ sort_indicator('store_name') }}
+                  </a>
+                </th>
+                <th>
+                  <a class="sort-link" href="{{ sort_href('product_name') }}" hx-get="{{ sort_href('product_name') }}" hx-target="#page-content" hx-push-url="true">
+                    Product{{ sort_indicator('product_name') }}
+                  </a>
+                </th>
+                <th class="num-col">
+                  <a class="sort-link" href="{{ sort_href('stock_on_hand') }}" hx-get="{{ sort_href('stock_on_hand') }}" hx-target="#page-content" hx-push-url="true">
+                    On hand{{ sort_indicator('stock_on_hand') }}
+                  </a>
+                </th>
+                <th class="num-col">In transit</th>
+                <th class="num-col">
+                  <a class="sort-link" href="{{ sort_href('reorder_point') }}" hx-get="{{ sort_href('reorder_point') }}" hx-target="#page-content" hx-push-url="true">
+                    Reorder pt{{ sort_indicator('reorder_point') }}
+                  </a>
+                </th>
+                <th class="num-col">
+                  <a class="sort-link" href="{{ sort_href('avg_daily_units') }}" hx-get="{{ sort_href('avg_daily_units') }}" hx-target="#page-content" hx-push-url="true">
+                    Avg daily{{ sort_indicator('avg_daily_units') }}
+                  </a>
+                </th>
+                <th class="num-col">
+                  <a class="sort-link" href="{{ sort_href('stock_cover') }}" hx-get="{{ sort_href('stock_cover') }}" hx-target="#page-content" hx-push-url="true">
+                    Cover (days){{ sort_indicator('stock_cover') }}
+                  </a>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in data.table_rows %}
+                <tr>
+                  <td>{{ status_label(row.status, row.status_tone) }}</td>
+                  <td>
+                    <div class="cell-title">{{ row.store_name }}</div>
+                    <div class="cell-sub"><span class="mono-id">{{ row.store_id }}</span> · {{ row.city }} ({{ row.region }})</div>
+                  </td>
+                  <td>
+                    <div class="cell-title">{{ row.product_name }}</div>
+                    <div class="cell-sub"><span class="mono-id">{{ row.product_id }}</span> · {{ row.category }}</div>
+                  </td>
+                  <td class="num-col">{{ row.stock_on_hand | in_num }}</td>
+                  <td class="num-col">{{ row.stock_in_transit | in_num }}</td>
+                  <td class="num-col">{{ row.reorder_point | in_num }}</td>
+                  <td class="num-col">{{ "%.1f"|format(row.avg_daily_units) }}</td>
+                  <td class="num-col">
+                    {% if row.stock_cover_days is not none %}
+                      {{ "%.1f"|format(row.stock_cover_days) }}
+                    {% else %}
+                      <span class="text-muted">No recent sales</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="pagination" aria-label="Inventory pagination">
+          <span class="label-text">Page {{ data.page }} of {{ data.total_pages }}</span>
+          <div class="pagination-controls">
+            {% if data.page > 1 %}
+              {% set prev_url = "/inventory?" ~ filters.to_query_string({"q": q, "scope": scope, "sort_by": sort_by, "sort_dir": sort_dir, "page": data.page - 1}) %}
+              <a class="btn btn-secondary" href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#page-content" hx-push-url="true">Previous</a>
+            {% endif %}
+            {% if data.page < data.total_pages %}
+              {% set next_url = "/inventory?" ~ filters.to_query_string({"q": q, "scope": scope, "sort_by": sort_by, "sort_dir": sort_dir, "page": data.page + 1}) %}
+              <a class="btn btn-secondary" href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#page-content" hx-push-url="true">Next</a>
+            {% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    </section>
+
+    <div class="split-equal">
+      <section aria-labelledby="heading-reg-cat">
+        <div class="section-header">
+          <h2 id="heading-reg-cat" class="section-heading">Stock by region and category</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Region</th>
+                <th>Category</th>
+                <th class="num-col">On hand</th>
+                <th class="num-col">Low-stock pairs</th>
+                <th class="num-col">Stock value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rc in data.stock_by_region_category %}
+                <tr>
+                  <td>{{ rc.region }}</td>
+                  <td>{{ rc.category }}</td>
+                  <td class="num-col">{{ rc.stock_on_hand | in_num }}</td>
+                  <td class="num-col">{{ rc.low_stock_items | in_num }}</td>
+                  <td class="num-col">{{ rc.stock_value | inr_compact }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="heading-overstock">
+        <div class="section-header">
+          <h2 id="heading-overstock" class="section-heading">Overstocked slow movers</h2>
+          <span class="label-text">Top 15 by stock value</span>
+        </div>
+        {% if not data.overstock_items %}
+          {{ empty_state("No overstocked items", "No store-product pairs exceed 60 days cover under current filters.") }}
+        {% else %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product &amp; store</th>
+                  <th class="num-col">On hand</th>
+                  <th class="num-col">Cover (days)</th>
+                  <th class="num-col">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ov in data.overstock_items %}
+                  <tr>
+                    <td>
+                      <div class="cell-title">{{ ov.product_name }}</div>
+                      <div class="cell-sub">{{ ov.store_name }} ({{ ov.region }})</div>
+                    </td>
+                    <td class="num-col">{{ ov.stock_on_hand | in_num }}</td>
+                    <td class="num-col">
+                      {% if ov.stock_cover_days is not none %}
+                        {{ "%.0f"|format(ov.stock_cover_days) }}
+                      {% else %}
+                        <span class="text-warning">No recent sales</span>
+                      {% endif %}
+                    </td>
+                    <td class="num-col">{{ ov.stock_value | inr }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endif %}

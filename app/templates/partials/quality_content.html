@@ -1,0 +1,200 @@
+{% from "macros/ui.html" import button, empty_state, error_state, status_label %}
+
+{% if db_error %}
+  {{ error_state("Database unavailable", db_error, "/quality") }}
+{% elif not data.runs %}
+  {{ empty_state(
+    "No pipeline runs recorded yet",
+    "Upload a CSV file or run the command-line loader to see run history and rejected rows.",
+    "Go to Upload CSV",
+    "/upload"
+  ) }}
+{% else %}
+  <div class="section-stack">
+    <section aria-labelledby="heading-run-history">
+      <div class="section-header">
+        <h2 id="heading-run-history" class="section-heading">Pipeline run history</h2>
+        <span class="label-text">Latest {{ data.runs | length }} run(s)</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Run ID</th>
+              <th>Source</th>
+              <th>Type</th>
+              <th class="num-col">Read</th>
+              <th class="num-col">Loaded</th>
+              <th class="num-col">Skipped</th>
+              <th class="num-col">Rejected</th>
+              <th class="num-col">Runtime</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in data.runs %}
+              <tr>
+                <td>
+                  {% if run.status == "SUCCESS" %}
+                    {{ status_label("Success", "accent") }}
+                  {% else %}
+                    {{ status_label(run.status, "danger") }}
+                  {% endif %}
+                </td>
+                <td>
+                  <a
+                    class="mono-id text-accent"
+                    href="/quality?run_id={{ run.run_id }}{% if data.selected_rule_code %}&rule_code={{ data.selected_rule_code }}{% endif %}"
+                    hx-get="/quality?run_id={{ run.run_id }}{% if data.selected_rule_code %}&rule_code={{ data.selected_rule_code }}{% endif %}"
+                    hx-target="#page-content"
+                    hx-push-url="true"
+                  >
+                    {{ run.run_id[:8] }}...
+                  </a>
+                </td>
+                <td>
+                  <div class="cell-title">{{ run.source_label }}</div>
+                  {% if run.error_message %}
+                    <div class="cell-sub text-danger">{{ run.error_message }}</div>
+                  {% endif %}
+                </td>
+                <td>{{ run.file_type }}</td>
+                <td class="num-col">{{ run.rows_read | in_num }}</td>
+                <td class="num-col">{{ run.rows_loaded | in_num }}</td>
+                <td class="num-col">{{ run.rows_skipped | in_num }}</td>
+                <td class="num-col">{{ run.rows_rejected | in_num }}</td>
+                <td class="num-col">{{ run.runtime_ms | in_num }} ms</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="heading-rejected-rows">
+      <div class="section-header">
+        <h2 id="heading-rejected-rows" class="section-heading">Quarantined rows</h2>
+        <span class="label-text">{{ data.total_issues | in_num }} issue record(s)</span>
+      </div>
+
+      <form
+        class="filter-bar"
+        method="get"
+        action="/quality"
+        hx-get="/quality"
+        hx-target="#page-content"
+        hx-push-url="true"
+        hx-indicator="#loading-skeleton"
+      >
+        <div class="field">
+          <label for="quality-run-id">Filter by run</label>
+          <select id="quality-run-id" class="select" name="run_id">
+            <option value="">All runs</option>
+            {% for run in data.runs %}
+              <option value="{{ run.run_id }}" {% if data.selected_run_id == run.run_id %}selected{% endif %}>
+                {{ run.run_id[:8] }} — {{ run.source_label }} ({{ run.rows_rejected }} rejected)
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="quality-rule-code">Filter by rule</label>
+          <select id="quality-rule-code" class="select" name="rule_code">
+            <option value="">All rules</option>
+            {% for rule in data.available_rules %}
+              <option value="{{ rule }}" {% if data.selected_rule_code == rule %}selected{% endif %}>{{ rule }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          {{ button("Apply", variant="primary", type="submit") }}
+          {% if data.selected_run_id or data.selected_rule_code %}
+            {{ button("Reset filters", variant="secondary", href="/quality") }}
+          {% endif %}
+        </div>
+      </form>
+
+      {% if data.rule_counts %}
+        <div class="table-wrap" style="margin-bottom: var(--space-4);">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rule code</th>
+                <th class="num-col">Rejected count</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rc in data.rule_counts %}
+                <tr>
+                  <td>
+                    <a
+                      class="mono-id text-accent"
+                      href="/quality?{% if data.selected_run_id %}run_id={{ data.selected_run_id }}&{% endif %}rule_code={{ rc.rule_code }}"
+                      hx-get="/quality?{% if data.selected_run_id %}run_id={{ data.selected_run_id }}&{% endif %}rule_code={{ rc.rule_code }}"
+                      hx-target="#page-content"
+                      hx-push-url="true"
+                    >
+                      {{ rc.rule_code }}
+                    </a>
+                  </td>
+                  <td class="num-col">{{ rc.count | in_num }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if not data.issues %}
+        {{ empty_state(
+          "No quarantined rows match these filters",
+          "Try clearing the run or rule filter, or upload a file containing validation errors.",
+          "Clear filters",
+          "/quality"
+        ) }}
+      {% else %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th class="num-col">Row #</th>
+                <th>Rule</th>
+                <th>Reason</th>
+                <th>Raw row (JSON)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for issue in data.issues %}
+                <tr>
+                  <td>{{ issue.file_name }}</td>
+                  <td class="num-col">{{ issue.row_number }}</td>
+                  <td><span class="mono-id text-danger">{{ issue.rule_code }}</span></td>
+                  <td>{{ issue.reason }}</td>
+                  <td><span class="mono-id" style="white-space: normal; word-break: break-all;">{{ issue.raw_row }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="pagination" aria-label="Data quality pagination">
+          <span class="label-text">Page {{ data.page }} of {{ data.total_pages }}</span>
+          <div class="pagination-controls">
+            {% if data.page > 1 %}
+              {% set prev_q = "/quality?run_id=" ~ data.selected_run_id ~ "&rule_code=" ~ data.selected_rule_code ~ "&page=" ~ (data.page - 1) %}
+              <a class="btn btn-secondary" href="{{ prev_q }}" hx-get="{{ prev_q }}" hx-target="#page-content" hx-push-url="true">Previous</a>
+            {% endif %}
+            {% if data.page < data.total_pages %}
+              {% set next_q = "/quality?run_id=" ~ data.selected_run_id ~ "&rule_code=" ~ data.selected_rule_code ~ "&page=" ~ (data.page + 1) %}
+              <a class="btn btn-secondary" href="{{ next_q }}" hx-get="{{ next_q }}" hx-target="#page-content" hx-push-url="true">Next</a>
+            {% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    </section>
+  </div>
+{% endif %}

@@ -1,0 +1,92 @@
+{% from "macros/ui.html" import button, error_state, status_label %}
+
+{% if upload_error %}
+  {{ error_state("Upload could not run", upload_error, "/upload") }}
+{% elif result %}
+  {% set is_fail = result.status in ("CRITICAL_FAILURE", "CHECK_FAILED") %}
+  <section class="state-panel {% if is_fail %}is-error{% else %}is-success{% endif %}" aria-live="polite">
+    <h2>
+      {% if result.status == "CHECK_PASSED" %}
+        File check passed — nothing written to database
+      {% elif result.status == "SUCCESS" %}
+        Loaded {{ result.rows_loaded | in_num }} row(s) into database
+      {% else %}
+        Critical failure — no rows loaded
+      {% endif %}
+    </h2>
+
+    {% if result.error_message %}
+      <p class="text-danger">{{ result.error_message }}</p>
+    {% else %}
+      <p>
+        Processed <span class="num">{{ result.rows_read | in_num }}</span> rows from
+        <strong>{{ result.source_label }}</strong> in <span class="num">{{ result.runtime_ms }}</span> ms:
+        <span class="num">{{ result.rows_loaded | in_num }}</span> valid/loaded,
+        <span class="num">{{ result.rows_skipped | in_num }}</span> identical skipped,
+        <span class="num">{{ result.rows_rejected | in_num }}</span> rejected.
+      </p>
+    {% endif %}
+
+    {% if result.rule_counts %}
+      <div class="table-wrap" style="margin-top: var(--space-2);">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rule code</th>
+              <th class="num-col">Issues</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rule, cnt in result.rule_counts.items() %}
+              <tr>
+                <td><span class="mono-id">{{ rule }}</span></td>
+                <td class="num-col">{{ cnt | in_num }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    {% if result.issues %}
+      <div class="table-wrap" style="margin-top: var(--space-2);">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="num-col">Row</th>
+              <th>Rule</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for issue in result.issues[:25] %}
+              <tr>
+                <td class="num-col">{{ issue.row_number }}</td>
+                <td><span class="mono-id text-danger">{{ issue.rule_code }}</span></td>
+                <td>{{ issue.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if result.issues | length > 25 %}
+        <p class="label-text">Showing first 25 issues. View full details on the Data quality page.</p>
+      {% endif %}
+    {% endif %}
+
+    {% if result.status in ("SUCCESS", "CRITICAL_FAILURE") %}
+      {{ button("View Data quality log", variant="secondary", href="/quality?run_id=" ~ result.run_id) }}
+    {% endif %}
+  </section>
+{% else %}
+  <section class="surface-panel">
+    <h2 class="section-heading" style="margin-bottom: var(--space-2);">How uploads work</h2>
+    <p class="text-muted" style="margin-top: 0;">
+      <strong>Check file</strong> validates every row against schema, number, date, reference, and revenue rules without writing to PostgreSQL.
+      <strong>Load into database</strong> stores valid new rows, skips identical existing rows, and quarantines rejected rows with reasons.
+    </p>
+    <p class="text-muted" style="margin-bottom: 0;">
+      Files with missing columns or more than 20% rejected rows fail cleanly and load zero rows.
+    </p>
+  </section>
+{% endif %}

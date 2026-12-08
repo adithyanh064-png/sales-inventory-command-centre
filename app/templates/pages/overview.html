@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import filter_bar, skeleton %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Sales &amp; inventory overview</h1>
+      <p class="page-subtitle">
+        {% if data and data.today %}
+          Latest sale date (Today): {{ data.today | date_fmt }}
+        {% else %}
+          Daily beverage operations summary across 4 regions
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if not db_error %}
+    {{ filter_bar("/", filters, filter_options, "#page-content", true) }}
+  {% endif %}
+
+  {{ skeleton() }}
+
+  <div id="page-content">
+    {% include "partials/overview_content.html" %}
+  </div>
+{% endblock %}

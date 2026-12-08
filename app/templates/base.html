@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }} — Sales &amp; Inventory Command Centre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/charts.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  {% set qs = filters.to_query_string() if filters is defined and filters else '' %}
+  {% set suffix = ('?' ~ qs) if qs else '' %}
+
+  <div class="app-shell">
+    <header class="mobile-topbar">
+      <a class="brand-mark" href="/{{ suffix }}">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Deccan Beverages Ops</span>
+      </a>
+      <button
+        id="mobile-menu-toggle"
+        class="menu-toggle"
+        type="button"
+        aria-controls="side-rail"
+        aria-expanded="false"
+      >
+        Menu
+      </button>
+    </header>
+
+    <div id="rail-backdrop" class="rail-backdrop" aria-hidden="true"></div>
+
+    <aside id="side-rail" class="side-rail" aria-label="Primary navigation">
+      <div>
+        <div class="rail-brand">
+          <a class="brand-mark" href="/{{ suffix }}">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span>Deccan Beverages Ops</span>
+          </a>
+          <p class="rail-subtitle">Sales &amp; Inventory Command Centre</p>
+        </div>
+
+        <nav aria-label="Sections">
+          <ul class="nav-list">
+            <li>
+              <a class="nav-link" href="/{{ suffix }}" {% if active_nav == 'overview' %}aria-current="page"{% endif %}>
+                Overview
+              </a>
+            </li>
+            <li>
+              <a class="nav-link" href="/inventory{{ suffix }}" {% if active_nav == 'inventory' %}aria-current="page"{% endif %}>
+                Inventory
+              </a>
+            </li>
+            <li>
+              <a class="nav-link" href="/regions{{ suffix }}" {% if active_nav == 'regions' %}aria-current="page"{% endif %}>
+                Regions
+              </a>
+            </li>
+            <li>
+              <a class="nav-link" href="/upload" {% if active_nav == 'upload' %}aria-current="page"{% endif %}>
+                Upload CSV
+              </a>
+            </li>
+            <li>
+              <a class="nav-link" href="/quality" {% if active_nav == 'quality' %}aria-current="page"{% endif %}>
+                Data quality
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <div class="rail-meta">
+        <div>Currency: INR (Indian grouping)</div>
+        <div>Source: Uploaded CSV batches</div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <main id="main-content" class="page-container" tabindex="-1">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">
+        <div class="app-footer-inner">
+          <span>All data is synthetic.</span>
+          <span>
+            <a href="/#metric-definitions" class="text-muted">Metric definitions</a>
+          </span>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

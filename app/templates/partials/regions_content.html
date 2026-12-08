@@ -1,0 +1,223 @@
+{% from "macros/ui.html" import empty_state, error_state %}
+
+{% if db_error %}
+  {{ error_state("Database unavailable", db_error, "/regions") }}
+{% elif not filter_options or not filter_options.has_data %}
+  {{ empty_state(
+    "No regional sales data loaded",
+    "Upload stores, sales, and targets CSV files to inspect regional performance.",
+    "Upload CSV data",
+    "/upload"
+  ) }}
+{% elif not data.has_matches %}
+  {{ empty_state(
+    "No regional sales match the current filters",
+    "Reset filters or select a wider date range to view store and category performance.",
+    "Reset filters",
+    "/regions"
+  ) }}
+{% else %}
+  <div class="section-stack">
+    <section aria-labelledby="heading-sales-target">
+      <div class="section-header">
+        <h2 id="heading-sales-target" class="section-heading">Sales vs target by region</h2>
+        {% if data.target_note %}
+          <span class="label-text">{{ data.target_note }}</span>
+        {% endif %}
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Region</th>
+              <th class="num-col">Actual sales</th>
+              <th class="num-col">Target sales</th>
+              <th class="num-col">Variance</th>
+              <th class="num-col">Attainment</th>
+              <th>Progress</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in data.sales_vs_target %}
+              {% set pct = row.attainment_pct if row.attainment_pct is not none else 0 %}
+              <tr>
+                <td><strong>{{ row.region }}</strong></td>
+                <td class="num-col">{{ row.revenue | inr }}</td>
+                <td class="num-col">{{ row.target | inr if row.target else "—" }}</td>
+                <td class="num-col {% if row.variance < 0 %}text-warning{% else %}text-accent{% endif %}">
+                  {% if row.target %}
+                    {{ "+" if row.variance >= 0 else "" }}{{ row.variance | inr }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td class="num-col">
+                  {% if row.attainment_pct is not none %}
+                    {{ "%.1f"|format(row.attainment_pct) }}%
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  {% if row.target %}
+                    <div class="progress-track" aria-label="{{ "%.1f"|format(pct) }}% of target">
+                      <div
+                        class="progress-fill {% if pct < 100 %}is-behind{% endif %}"
+                        style="width: {{ [pct, 100] | min }}%;"
+                      ></div>
+                    </div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="chart-section" aria-labelledby="heading-reg-trend">
+      <div class="section-header">
+        <h2 id="heading-reg-trend" class="section-heading">Monthly regional trend</h2>
+        <span class="label-text">Revenue in INR</span>
+      </div>
+
+      {% set reg_datasets = [] %}
+      {% for reg_name, series_vals in data.monthly_series.items() %}
+        {% set _ = reg_datasets.append({"label": reg_name, "data": series_vals, "type": "line", "role": "series"}) %}
+      {% endfor %}
+
+      <div class="chart-canvas-wrap">
+        <canvas
+          id="regions-monthly-chart"
+          aria-label="Monthly sales by region"
+          data-chart='{{ {"type": "line", "unit": "INR", "labels": data.monthly_labels, "datasets": reg_datasets} | tojson }}'
+        ></canvas>
+      </div>
+      <p class="chart-summary">
+        Monthly revenue across {{ data.monthly_series | length }} region(s) over {{ data.monthly_labels | length }} month(s).
+      </p>
+      <details class="data-disclosure">
+        <summary>Show data</summary>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                {% for reg_name in data.monthly_series.keys() %}
+                  <th class="num-col">{{ reg_name }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in data.monthly_rows %}
+                <tr>
+                  <td>{{ m.label }}</td>
+                  {% for reg_name in data.monthly_series.keys() %}
+                    <td class="num-col">{{ m.by_region[reg_name] | inr }}</td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <div class="split-equal">
+      <section aria-labelledby="heading-top-stores">
+        <div class="section-header">
+          <h2 id="heading-top-stores" class="section-heading">Top 5 stores</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th class="num-col">Units</th>
+                <th class="num-col">Revenue</th>
+                <th class="num-col">Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in data.top_stores %}
+                <tr>
+                  <td>
+                    <div class="cell-title">{{ s.store_name }}</div>
+                    <div class="cell-sub"><span class="mono-id">{{ s.store_id }}</span> · {{ s.city }} ({{ s.region }})</div>
+                  </td>
+                  <td class="num-col">{{ s.units | in_num }}</td>
+                  <td class="num-col">{{ s.revenue | inr }}</td>
+                  <td class="num-col">{{ "%.1f"|format(s.margin_pct) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="heading-bottom-stores">
+        <div class="section-header">
+          <h2 id="heading-bottom-stores" class="section-heading">Bottom 5 stores</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th class="num-col">Units</th>
+                <th class="num-col">Revenue</th>
+                <th class="num-col">Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in data.bottom_stores %}
+                <tr>
+                  <td>
+                    <div class="cell-title">{{ s.store_name }}</div>
+                    <div class="cell-sub"><span class="mono-id">{{ s.store_id }}</span> · {{ s.city }} ({{ s.region }})</div>
+                  </td>
+                  <td class="num-col">{{ s.units | in_num }}</td>
+                  <td class="num-col">{{ s.revenue | inr }}</td>
+                  <td class="num-col">{{ "%.1f"|format(s.margin_pct) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="heading-category-perf">
+      <div class="section-header">
+        <h2 id="heading-category-perf" class="section-heading">Category performance</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th class="num-col">Units sold</th>
+              <th class="num-col">Revenue</th>
+              <th class="num-col">Gross margin</th>
+              <th class="num-col">Margin %</th>
+              <th class="num-col">Revenue share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in data.category_performance %}
+              <tr>
+                <td><strong>{{ c.category }}</strong></td>
+                <td class="num-col">{{ c.units | in_num }}</td>
+                <td class="num-col">{{ c.revenue | inr }}</td>
+                <td class="num-col">{{ c.margin | inr }}</td>
+                <td class="num-col">{{ "%.1f"|format(c.margin_pct) }}%</td>
+                <td class="num-col">{{ "%.1f"|format(c.share_pct) }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endif %}

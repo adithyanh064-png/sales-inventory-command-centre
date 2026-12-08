@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import button %}
+
+{% block content %}
+  <section class="state-panel is-error" role="alert">
+    <h1 class="page-title">{{ error_title }} ({{ status_code }})</h1>
+    <p>{{ error_message }}</p>
+    {{ button("Back to Overview", variant="primary", href="/") }}
+  </section>
+{% endblock %}

@@ -1,0 +1,152 @@
+{# Reusable UI primitives matching Design.md #}
+
+{% macro button(label, variant="secondary", type="button", name="", value="", href="") %}
+  {% set cls = "btn btn-primary" if variant == "primary" else "btn btn-secondary" %}
+  {% if href %}
+    <a class="{{ cls }}" href="{{ href }}">{{ label }}</a>
+  {% else %}
+    <button
+      class="{{ cls }}"
+      type="{{ type }}"
+      {% if name %}name="{{ name }}"{% endif %}
+      {% if value %}value="{{ value }}"{% endif %}
+    >{{ label }}</button>
+  {% endif %}
+{% endmacro %}
+
+{% macro filter_bar(action_url, filters, filter_options, target_id="#page-content", include_dates=true) %}
+  <form
+    class="filter-bar"
+    method="get"
+    action="{{ action_url }}"
+    hx-get="{{ action_url }}"
+    hx-target="{{ target_id }}"
+    hx-push-url="true"
+    hx-indicator="#loading-skeleton"
+    aria-label="Dashboard filters"
+  >
+    {% if include_dates %}
+      <div class="field">
+        <label for="filter-start-date">Start date</label>
+        <input
+          id="filter-start-date"
+          class="input"
+          type="date"
+          name="start_date"
+          value="{{ filters.start_date.isoformat() if filters.start_date else '' }}"
+          {% if filter_options and filter_options.min_date %}min="{{ filter_options.min_date.isoformat() }}"{% endif %}
+          {% if filter_options and filter_options.max_date %}max="{{ filter_options.max_date.isoformat() }}"{% endif %}
+        >
+      </div>
+      <div class="field">
+        <label for="filter-end-date">End date</label>
+        <input
+          id="filter-end-date"
+          class="input"
+          type="date"
+          name="end_date"
+          value="{{ filters.end_date.isoformat() if filters.end_date else '' }}"
+          {% if filter_options and filter_options.min_date %}min="{{ filter_options.min_date.isoformat() }}"{% endif %}
+          {% if filter_options and filter_options.max_date %}max="{{ filter_options.max_date.isoformat() }}"{% endif %}
+        >
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="filter-region">Region</label>
+      <select id="filter-region" class="select" name="region">
+        <option value="">All regions</option>
+        {% if filter_options %}
+          {% for reg in filter_options.regions %}
+            <option value="{{ reg }}" {% if filters.region == reg %}selected{% endif %}>{{ reg }}</option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="filter-store">Store</label>
+      <select id="filter-store" class="select" name="store_id">
+        <option value="">All stores</option>
+        {% if filter_options %}
+          {% for st in filter_options.stores %}
+            <option value="{{ st.store_id }}" {% if filters.store_id == st.store_id %}selected{% endif %}>
+              {{ st.store_name }} ({{ st.region }})
+            </option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="filter-category">Category</label>
+      <select id="filter-category" class="select" name="category">
+        <option value="">All categories</option>
+        {% if filter_options %}
+          {% for cat in filter_options.categories %}
+            <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </div>
+
+    <div class="filter-actions">
+      {{ button("Apply", variant="primary", type="submit") }}
+      {% if filters.has_active_filters %}
+        {{ button("Reset filters", variant="secondary", href=action_url) }}
+      {% endif %}
+    </div>
+  </form>
+{% endmacro %}
+
+{% macro metric_item(label, value, note="") %}
+  <div class="metric-item">
+    <span class="label-text">{{ label }}</span>
+    <span class="metric-value">{{ value }}</span>
+    {% if note %}
+      <span class="metric-note">{{ note }}</span>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro status_label(text, tone="neutral") %}
+  {% set cls = "status-label" %}
+  {% if tone == "danger" %}
+    {% set cls = "status-label status-danger" %}
+  {% elif tone == "warning" %}
+    {% set cls = "status-label status-warning" %}
+  {% elif tone == "accent" %}
+    {% set cls = "status-label status-accent" %}
+  {% endif %}
+  <span class="{{ cls }}">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span>{{ text }}</span>
+  </span>
+{% endmacro %}
+
+{% macro empty_state(title, message, action_label="", action_href="") %}
+  <section class="state-panel" role="status">
+    <h2>{{ title }}</h2>
+    <p>{{ message }}</p>
+    {% if action_label and action_href %}
+      {{ button(action_label, variant="secondary", href=action_href) }}
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro error_state(title, message, retry_href="") %}
+  <section class="state-panel is-error" role="alert">
+    <h2>{{ title }}</h2>
+    <p>{{ message }}</p>
+    {% if retry_href %}
+      {{ button("Try again", variant="secondary", href=retry_href) }}
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro skeleton() %}
+  <div id="loading-skeleton" class="htmx-loading-bar" aria-live="polite" aria-label="Loading updated view">
+    <div class="skeleton-line" style="width: 38%;"></div>
+    <div class="skeleton-block"></div>
+  </div>
+{% endmacro %}

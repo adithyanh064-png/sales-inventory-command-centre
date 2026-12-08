@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: sales-inventory-command-centre
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/start_hosted.py
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: UPLOAD_KEY
+        generateValue: true
+      - key: BOOTSTRAP_SAMPLE_DATA
+        value: "true"
