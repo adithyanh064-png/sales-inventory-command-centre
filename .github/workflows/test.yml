@@ -19,7 +19,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d sales_inventory_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -42,4 +42,4 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/sales_inventory_test
           UPLOAD_KEY: ci-test-upload-key
-        run: pytest -v
+        run: python -m pytest -v
